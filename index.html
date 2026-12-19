@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPS & Adres Filigran Dönüştürücü</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --panel: #161b22;
+      --panel-2: #1f2630;
+      --border: #2d3748;
+      --text: #e6edf3;
+      --muted: #9aa7b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    header .sub {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      gap: 18px;
+      padding: 18px;
+      max-width: 1500px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 18px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.15s border-color, 0.15s background;
+      background: var(--panel-2);
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    .dropzone strong { display: block; margin-bottom: 4px; }
+    .dropzone span { font-size: 12px; color: var(--muted); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input[type="text"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    textarea {
+      min-height: 118px;
+      resize: vertical;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin: 8px 0;
+    }
+
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    button:hover:not(:disabled) { border-color: #4b5563; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button.ok {
+      background: #15803d;
+      border-color: #16a34a;
+      color: #fff;
+    }
+    button.gps-btn {
+      background: #1d3557;
+      border-color: #3b82f6;
+      color: #e6edf3;
+    }
+
+    .status {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 18px;
+    }
+    .status.ok { color: var(--ok); }
+    .status.warn { color: var(--warn); }
+
+    .preview-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .canvas-stage {
+      background: repeating-conic-gradient(#1b212b 0% 25%, #12161d 0% 50%) 50% / 24px 24px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      min-height: 460px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    canvas {
+      max-width: 100%;
+      max-height: 72vh;
+      border-radius: 6px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .queue {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .thumb {
+      flex: 0 0 auto;
+      width: 92px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: pointer;
+      background: var(--panel-2);
+    }
+
+    .thumb.active { border-color: var(--accent); }
+    .thumb img {
+      width: 100%;
+      height: 68px;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb .name {
+      font-size: 10px;
+      padding: 3px 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--muted);
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Görsel Filigran Dönüştürücü</h1>
+      <div class="sub">Tek dosya • Manuel veya GPS konum • Tamamen yerel Canvas işleme</div>
+    </div>
+    <div class="btns" style="margin:0;">
+      <button id="btnNow">Şimdiyi Yaz</button>
+      <button id="btnSavePreset">Şablonu Kaydet</button>
+      <button id="btnResetPreset">Varsayılan</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card">
+      <h2>1. Görseller</h2>
+      <div id="dropzone" class="dropzone">
+        <strong>Görselleri buraya bırakın veya tıklayın</strong>
+        <span>JPG, PNG, WebP • Tekli veya toplu seçim</span>
+        <input id="fileInput" type="file" accept="image/*" multiple hidden />
+      </div>
+
+      <h2 style="margin-top:16px;">2. Konum &amp; Filigran Metni</h2>
+      <div class="btns" style="margin-top:0; margin-bottom:10px;">
+        <button id="btnGetLocation" class="gps-btn" type="button">Koordinat Al</button>
+        <button id="btnClearLocation" type="button">Temizle</button>
+      </div>
+      <div id="locStatus" class="status">İsterseniz elle girin, isterseniz Koordinat Al ile çekin.</div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="dtInput">Tarih &amp; Saat</label>
+          <input id="dtInput" type="text" value="20.12.2026 02:23" />
+        </div>
+        <div class="field">
+          <label for="gpsInput">Koordinat</label>
+          <input id="gpsInput" type="text" value='39°46&apos;28,863"N 32°26&apos;14,939"E' />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="addrInput">Adres Satırları (Elle düzenlenebilir)</label>
+        <textarea id="addrInput">4 Begüm Han Sokak
+Alcı
+Sincan Osb
+Sincan
+Ankara</textarea>
+      </div>
+
+      <h2>3. Görünüm &amp; Konum</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label for="posSelect">Konum</label>
+          <select id="posSelect">
+            <option value="br" selected>Sağ Alt</option>
+            <option value="bl">Sol Alt</option>
+            <option value="tr">Sağ Üst</option>
+            <option value="tl">Sol Üst</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="alignSelect">Metin Hizalama</label>
+          <select id="alignSelect">
+            <option value="right" selected>Sağa Hizalı</option>
+            <option value="left">Sola Hizalı</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="scaleRange">Yazı Boyutu (%): <span id="scaleVal">100</span></label>
+          <input id="scaleRange" type="range" min="40" max="200" value="100" />
+        </div>
+        <div class="field">
+          <label for="opacityRange">Opaklık (%): <span id="opacityVal">92</span></label>
+          <input id="opacityRange" type="range" min="20" max="100" value="92" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="padRange">Kenar Boşluğu (%): <span id="padVal">3.2</span></label>
+          <input id="padRange" type="range" min="1" max="10" step="0.2" value="3.2" />
+        </div>
+        <div class="field">
+          <label for="lineRange">Satır Aralığı: <span id="lineVal">1.18</span></label>
+          <input id="lineRange" type="range" min="0.95" max="1.6" step="0.02" value="1.18" />
+        </div>
+      </div>
+
+      <div class="check-row">
+        <input id="shadowCheck" type="checkbox" checked />
+        <label for="shadowCheck" style="margin:0;">Yumuşak gölge (okunabilirlik)</label>
+      </div>
+      <div class="check-row">
+        <input id="bandCheck" type="checkbox" />
+        <label for="bandCheck" style="margin:0;">Hafif koyu arka plan şeridi</label>
+      </div>
+
+      <h2 style="margin-top:14px;">4. Çıktı &amp; İndirme</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label for="fmtSelect">Format</label>
+          <select id="fmtSelect">
+            <option value="image/jpeg" selected>JPEG (.jpg)</option>
+            <option value="image/png">PNG (.png)</option>
+            <option value="image/webp">WebP (.webp)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="qualRange">Kalite (%): <span id="qualVal">92</span></label>
+          <input id="qualRange" type="range" min="50" max="100" value="92" />
+        </div>
+      </div>
+
+      <div class="btns">
+        <button id="btnDownloadOne" class="primary">Aktif Görseli İndir</button>
+        <button id="btnDownloadAll" class="ok">Tümünü İndir</button>
+      </div>
+    </section>
+
+    <section class="preview-wrap">
+      <div class="card">
+        <div class="meta-bar" style="margin-bottom:10px;">
+          <span id="activeInfo">Görsel seçilmedi (boş tuval önizlemesi)</span>
+          <span id="resInfo">—</span>
+        </div>
+        <div class="canvas-stage">
+          <canvas id="canvas" width="1080" height="1350"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Yüklenen Görseller (<span id="countLabel">0</span>)</h2>
+        <div id="queue" class="queue"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const PRESET_KEY = "watermark_gps_preset_v2";
+
+    const el = {
+      dropzone: document.getElementById("dropzone"),
+      fileInput: document.getElementById("fileInput"),
+      btnGetLocation: document.getElementById("btnGetLocation"),
+      btnClearLocation: document.getElementById("btnClearLocation"),
+      locStatus: document.getElementById("locStatus"),
+      dtInput: document.getElementById("dtInput"),
+      gpsInput: document.getElementById("gpsInput"),
+      addrInput: document.getElementById("addrInput"),
+      posSelect: document.getElementById("posSelect"),
+      alignSelect: document.getElementById("alignSelect"),
+      scaleRange: document.getElementById("scaleRange"),
+      opacityRange: document.getElementById("opacityRange"),
+      padRange: document.getElementById("padRange"),
+      lineRange: document.getElementById("lineRange"),
+      shadowCheck: document.getElementById("shadowCheck"),
+      bandCheck: document.getElementById("bandCheck"),
+      fmtSelect: document.getElementById("fmtSelect"),
+      qualRange: document.getElementById("qualRange"),
+      scaleVal: document.getElementById("scaleVal"),
+      opacityVal: document.getElementById("opacityVal"),
+      padVal: document.getElementById("padVal"),
+      lineVal: document.getElementById("lineVal"),
+      qualVal: document.getElementById("qualVal"),
+      canvas: document.getElementById("canvas"),
+      queue: document.getElementById("queue"),
+      countLabel: document.getElementById("countLabel"),
+      activeInfo: document.getElementById("activeInfo"),
+      resInfo: document.getElementById("resInfo"),
+      btnNow: document.getElementById("btnNow"),
+      btnSavePreset: document.getElementById("btnSavePreset"),
+      btnResetPreset: document.getElementById("btnResetPreset"),
+      btnDownloadOne: document.getElementById("btnDownloadOne"),
+      btnDownloadAll: document.getElementById("btnDownloadAll")
+    };
+
+    let items = [];
+    let activeIndex = -1;
+
+    function setStatus(msg, type = "") {
+      el.locStatus.textContent = msg;
+      el.locStatus.className = "status" + (type ? " " + type : "");
+    }
+
+    function toDMS(deg, isLat) {
+      const hemi = isLat ? (deg >= 0 ? "N" : "S") : (deg >= 0 ? "E" : "W");
+      const abs = Math.abs(deg);
+      const d = Math.floor(abs);
+      const mFloat = (abs - d) * 60;
+      const m = Math.floor(mFloat);
+      const s = ((mFloat - m) * 60).toFixed(3).replace(".", ",");
+      return `${d}°${String(m).padStart(2, "0")}'${s}"${hemi}`;
+    }
+
+    function formatAddressLines(data) {
+      const a = data?.address || {};
+      const lines = [];
+
+      const streetPart = [a.house_number, a.road || a.pedestrian || a.path].filter(Boolean).join(" ").trim();
+      if (streetPart) lines.push(streetPart);
+
+      const quarter = a.neighbourhood || a.suburb || a.quarter || a.hamlet;
+      if (quarter) lines.push(quarter);
+
+      const industrial = a.industrial || a.commercial;
+      if (industrial && industrial !== quarter) lines.push(industrial);
+
+      const district = a.town || a.city_district || a.district || a.county;
+      if (district) lines.push(district);
+
+      const province = a.province || a.state || a.city;
+      if (province && province !== district) lines.push(province);
+
+      if (!lines.length && data?.display_name) {
+        return data.display_name.split(",").slice(0, 4).map(s => s.trim()).filter(Boolean);
+      }
+      return lines;
+    }
+
+    async function fetchLocationAndAddress() {
+      if (!navigator.geolocation) {
+        setStatus("Tarayıcı konum desteği sunmuyor. Elle girebilirsiniz.", "warn");
+        return;
+      }
+
+      if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        setStatus("GPS için HTTPS veya localhost gerekir. Elle giriş yapabilirsiniz.", "warn");
+        return;
+      }
+
+      el.btnGetLocation.disabled = true;
+      setStatus("GPS koordinatı alınıyor...");
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          el.gpsInput.value = `${toDMS(latitude, true)} ${toDMS(longitude, false)}`;
+          renderActive();
+          setStatus(`Koordinat alındı (±${Math.round(accuracy)}m). Adres sorgulanıyor...`);
+
+          try {
+            const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&accept-language=tr`;
+            const res = await fetch(url, { headers: { "Accept": "application/json" } });
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const data = await res.json();
+            const lines = formatAddressLines(data);
+            if (lines.length) {
+              el.addrInput.value = lines.join("\n");
+              renderActive();
+              setStatus(`Konum ve adres güncellendi (±${Math.round(accuracy)}m).`, "ok");
+            } else {
+              setStatus("Koordinat alındı; adres detayı bulunamadı, elle yazabilirsiniz.", "warn");
+            }
+          } catch (_) {
+            setStatus("Koordinat alındı; adres servisine ulaşılamadı, elle girebilirsiniz.", "warn");
+          } finally {
+            el.btnGetLocation.disabled = false;
+          }
+        },
+        (err) => {
+          el.btnGetLocation.disabled = false;
+          const map = {
+            1: "Konum izni reddedildi. İzin verin veya elle girin.",
+            2: "Konum bilgisi şu an alınamıyor. Elle girebilirsiniz.",
+            3: "Konum alma zaman aşımına uğradı. Tekrar deneyin veya elle girin."
+          };
+          setStatus(map[err.code] || "Konum alınamadı.", "warn");
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
+    }
+
+    function syncLabels() {
+      el.scaleVal.textContent = el.scaleRange.value;
+      el.opacityVal.textContent = el.opacityRange.value;
+      el.padVal.textContent = Number(el.padRange.value).toFixed(1);
+      el.lineVal.textContent = Number(el.lineRange.value).toFixed(2);
+      el.qualVal.textContent = el.qualRange.value;
+    }
+
+    function getLines() {
+      const lines = [];
+      const dt = el.dtInput.value.trim();
+      const gps = el.gpsInput.value.trim();
+      if (dt) lines.push({ text: dt, weight: 600 });
+      if (gps) lines.push({ text: gps, weight: 500 });
+
+      const addrLines = el.addrInput.value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      for (const line of addrLines) {
+        lines.push({ text: line, weight: 500 });
+      }
+      return lines;
+    }
+
+    function drawWatermarkOnCanvas(targetCanvas, imgOrNull, w, h) {
+      targetCanvas.width = w;
+      targetCanvas.height = h;
+      const c = targetCanvas.getContext("2d");
+      c.clearRect(0, 0, w, h);
+
+      if (imgOrNull) {
+        c.drawImage(imgOrNull, 0, 0, w, h);
+      } else {
+        c.fillStyle = "#050608";
+        c.fillRect(0, 0, w, h);
+      }
+
+      const lines = getLines();
+      if (!lines.length) return;
+
+      const scale = Number(el.scaleRange.value) / 100;
+      const opacity = Number(el.opacityRange.value) / 100;
+      const padRatio = Number(el.padRange.value) / 100;
+      const lineHeightMul = Number(el.lineRange.value);
+
+      const baseSize = Math.max(16, Math.round(Math.min(w, h) * 0.032 * scale));
+      const padX = Math.round(w * padRatio);
+      const padY = Math.round(h * padRatio);
+      const lineStep = Math.round(baseSize * lineHeightMul);
+
+      const align = el.alignSelect.value;
+      const pos = el.posSelect.value;
+      const isRight = pos.endsWith("r");
+      const isBottom = pos.startsWith("b");
+
+      c.save();
+      c.textBaseline = "top";
+      c.textAlign = align;
+
+      let maxWidth = 0;
+      for (const l of lines) {
+        c.font = `${l.weight} ${baseSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`;
+        maxWidth = Math.max(maxWidth, c.measureText(l.text).width);
+      }
+
+      const blockHeight = lines.length * lineStep;
+      const anchorX = isRight ? (w - padX) : padX;
+      const startY = isBottom ? (h - padY - blockHeight) : padY;
+
+      if (el.bandCheck.checked) {
+        const boxPad = Math.round(baseSize * 0.45);
+        const boxLeft = align === "right" ? (anchorX - maxWidth - boxPad) : (anchorX - boxPad);
+        const boxTop = startY - boxPad;
+        const boxW = maxWidth + boxPad * 2;
+        const boxH = blockHeight + boxPad * 2;
+
+        c.fillStyle = `rgba(0, 0, 0, ${Math.min(0.65, opacity * 0.45)})`;
+        c.beginPath();
+        c.roundRect(boxLeft, boxTop, boxW, boxH, Math.round(baseSize * 0.35));
+        c.fill();
+      }
+
+      if (el.shadowCheck.checked) {
+        c.shadowColor = `rgba(0, 0, 0, ${Math.min(0.95, opacity * 0.85)})`;
+        c.shadowBlur = Math.max(3, Math.round(baseSize * 0.16));
+        c.shadowOffsetX = 0;
+        c.shadowOffsetY = Math.max(1, Math.round(baseSize * 0.06));
+      }
+
+      c.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+
+      lines.forEach((l, i) => {
+        c.font = `${l.weight} ${baseSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`;
+        c.fillText(l.text, anchorX, startY + i * lineStep);
+      });
+
+      c.restore();
+    }
+
+    function renderActive() {
+      syncLabels();
+      if (activeIndex >= 0 && items[activeIndex]) {
+        const item = items[activeIndex];
+        drawWatermarkOnCanvas(el.canvas, item.img, item.width, item.height);
+        el.activeInfo.textContent = `Aktif: ${item.name}`;
+        el.resInfo.textContent = `${item.width} × ${item.height} px`;
+      } else {
+        drawWatermarkOnCanvas(el.canvas, null, 1080, 1350);
+        el.activeInfo.textContent = "Görsel seçilmedi (boş tuval önizlemesi)";
+        el.resInfo.textContent = "1080 × 1350 px";
+      }
+      renderQueue();
+    }
+
+    function renderQueue() {
+      el.queue.innerHTML = "";
+      el.countLabel.textContent = String(items.length);
+      items.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "thumb" + (idx === activeIndex ? " active" : "");
+        div.title = item.name;
+
+        const img = document.createElement("img");
+        img.src = item.thumbUrl;
+
+        const name = document.createElement("div");
+        name.className = "name";
+        name.textContent = item.name;
+
+        div.appendChild(img);
+        div.appendChild(name);
+        div.addEventListener("click", () => {
+          activeIndex = idx;
+          renderActive();
+        });
+        el.queue.appendChild(div);
+      });
+    }
+
+    function loadFiles(fileList) {
+      const files = Array.from(fileList).filter(f => f.type.startsWith("image/"));
+      if (!files.length) return;
+
+      let loaded = 0;
+      files.forEach(file => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          items.push({
+            name: file.name,
+            img,
+            width: img.naturalWidth,
+            height: img.naturalHeight,
+            thumbUrl: url
+          });
+          if (activeIndex === -1) activeIndex = 0;
+          loaded++;
+          if (loaded === files.length) renderActive();
+        };
+        img.src = url;
+      });
+    }
+
+    function extForMime(mime) {
+      if (mime === "image/png") return "png";
+      if (mime === "image/webp") return "webp";
+      return "jpg";
+    }
+
+    function downloadCanvas(canvas, baseName) {
+      const mime = el.fmtSelect.value;
+      const quality = Number(el.qualRange.value) / 100;
+      const ext = extForMime(mime);
+      const cleanName = baseName.replace(/\.[^.]+$/, "") + `_wm.${ext}`;
+
+      canvas.toBlob(blob => {
+        if (!blob) return;
+        const a = document.createElement("a");
+        const href = URL.createObjectURL(blob);
+        a.href = href;
+        a.download = cleanName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 1500);
+      }, mime, quality);
+    }
+
+    el.btnGetLocation.addEventListener("click", fetchLocationAndAddress);
+    el.btnClearLocation.addEventListener("click", () => {
+      el.gpsInput.value = "";
+      el.addrInput.value = "";
+      renderActive();
+      setStatus("Konum alanları temizlendi. Elle girebilirsiniz.");
+    });
+
+    el.dropzone.addEventListener("click", () => el.fileInput.click());
+    el.dropzone.addEventListener("dragover", e => {
+      e.preventDefault();
+      el.dropzone.classList.add("dragover");
+    });
+    el.dropzone.addEventListener("dragleave", () => el.dropzone.classList.remove("dragover"));
+    el.dropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      el.dropzone.classList.remove("dragover");
+      loadFiles(e.dataTransfer.files);
+    });
+    el.fileInput.addEventListener("change", e => loadFiles(e.target.files));
+
+    [
+      el.dtInput, el.gpsInput, el.addrInput, el.posSelect, el.alignSelect,
+      el.scaleRange, el.opacityRange, el.padRange, el.lineRange,
+      el.shadowCheck, el.bandCheck, el.fmtSelect, el.qualRange
+    ].forEach(ctrl => {
+      ctrl.addEventListener("input", renderActive);
+      ctrl.addEventListener("change", renderActive);
+    });
+
+    el.btnNow.addEventListener("click", () => {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      el.dtInput.value = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      renderActive();
+    });
+
+    el.btnSavePreset.addEventListener("click", () => {
+      const data = {
+        gps: el.gpsInput.value,
+        addr: el.addrInput.value,
+        pos: el.posSelect.value,
+        align: el.alignSelect.value,
+        scale: el.scaleRange.value,
+        opacity: el.opacityRange.value,
+        pad: el.padRange.value,
+        line: el.lineRange.value,
+        shadow: el.shadowCheck.checked,
+        band: el.bandCheck.checked,
+        fmt: el.fmtSelect.value,
+        qual: el.qualRange.value
+      };
+      localStorage.setItem(PRESET_KEY, JSON.stringify(data));
+      el.btnSavePreset.textContent = "Kaydedildi ✓";
+      setTimeout(() => (el.btnSavePreset.textContent = "Şablonu Kaydet"), 1200);
+    });
+
+    el.btnResetPreset.addEventListener("click", () => {
+      localStorage.removeItem(PRESET_KEY);
+      el.gpsInput.value = `39°46'28,863"N 32°26'14,939"E`;
+      el.addrInput.value = "4 Begüm Han Sokak\nAlcı\nSincan Osb\nSincan\nAnkara";
+      el.posSelect.value = "br";
+      el.alignSelect.value = "right";
+      el.scaleRange.value = "100";
+      el.opacityRange.value = "92";
+      el.padRange.value = "3.2";
+      el.lineRange.value = "1.18";
+      el.shadowCheck.checked = true;
+      el.bandCheck.checked = false;
+      el.fmtSelect.value = "image/jpeg";
+      el.qualRange.value = "92";
+      renderActive();
+      setStatus("Varsayılan şablon geri yüklendi.");
+    });
+
+    el.btnDownloadOne.addEventListener("click", () => {
+      if (activeIndex >= 0 && items[activeIndex]) {
+        downloadCanvas(el.canvas, items[activeIndex].name);
+      } else {
+        downloadCanvas(el.canvas, "filigran_onizleme");
+      }
+    });
+
+    el.btnDownloadAll.addEventListener("click", async () => {
+      if (!items.length) return;
+      const tempCanvas = document.createElement("canvas");
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        drawWatermarkOnCanvas(tempCanvas, it.img, it.width, it.height);
+        downloadCanvas(tempCanvas, it.name);
+        await new Promise(r => setTimeout(r, 180));
+      }
+    });
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(PRESET_KEY) || "null");
+      if (saved) {
+        if (saved.gps !== undefined) el.gpsInput.value = saved.gps;
+        if (saved.addr !== undefined) el.addrInput.value = saved.addr;
+        if (saved.pos) el.posSelect.value = saved.pos;
+        if (saved.align) el.alignSelect.value = saved.align;
+        if (saved.scale) el.scaleRange.value = saved.scale;
+        if (saved.opacity) el.opacityRange.value = saved.opacity;
+        if (saved.pad) el.padRange.value = saved.pad;
+        if (saved.line) el.lineRange.value = saved.line;
+        if (typeof saved.shadow === "boolean") el.shadowCheck.checked = saved.shadow;
+        if (typeof saved.band === "boolean") el.bandCheck.checked = saved.band;
+        if (saved.fmt) el.fmtSelect.value = saved.fmt;
+        if (saved.qual) el.qualRange.value = saved.qual;
+      }
+    } catch (_) {}
+
+    renderActive();
+  </script>
+</body>
+</html>
