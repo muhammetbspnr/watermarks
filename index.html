@@ -266,12 +266,12 @@
   <header>
     <div>
       <h1>Görsel Filigran Dönüştürücü</h1>
-      <div class="sub">Tek dosya • Manuel veya GPS konum • Tamamen yerel Canvas işleme</div>
+      <div class="sub">Tek dosya • Manuel veya GPS konum • Çıktı: TimePhoto_YYYYMMDD_HHMMSS</div>
     </div>
     <div class="btns" style="margin:0;">
-      <button id="btnNow">Şimdiyi Yaz</button>
-      <button id="btnSavePreset">Şablonu Kaydet</button>
-      <button id="btnResetPreset">Varsayılan</button>
+      <button id="btnNow" type="button">Şimdiyi Yaz</button>
+      <button id="btnSavePreset" type="button">Şablonu Kaydet</button>
+      <button id="btnResetPreset" type="button">Varsayılan</button>
     </div>
   </header>
 
@@ -294,7 +294,7 @@
       <div class="grid-2">
         <div class="field">
           <label for="dtInput">Tarih &amp; Saat</label>
-          <input id="dtInput" type="text" value="20.12.2026 02:23" />
+          <input id="dtInput" type="text" value="20.12.2026 02:23:00" />
         </div>
         <div class="field">
           <label for="gpsInput">Koordinat</label>
@@ -379,8 +379,8 @@ Ankara</textarea>
       </div>
 
       <div class="btns">
-        <button id="btnDownloadOne" class="primary">Aktif Görseli İndir</button>
-        <button id="btnDownloadAll" class="ok">Tümünü İndir</button>
+        <button id="btnDownloadOne" class="primary" type="button">Aktif Görseli İndir</button>
+        <button id="btnDownloadAll" class="ok" type="button">Tümünü İndir</button>
       </div>
     </section>
 
@@ -403,7 +403,7 @@ Ankara</textarea>
   </main>
 
   <script>
-    const PRESET_KEY = "watermark_gps_preset_v2";
+    const PRESET_KEY = "watermark_gps_preset_v3";
 
     const el = {
       dropzone: document.getElementById("dropzone"),
@@ -708,18 +708,49 @@ Ankara</textarea>
       return "jpg";
     }
 
-    function downloadCanvas(canvas, baseName) {
+    function parseDateParts(raw) {
+      const m = raw.trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
+      if (m) {
+        return {
+          y: m[3],
+          mo: m[2].padStart(2, "0"),
+          d: m[1].padStart(2, "0"),
+          h: (m[4] || "00").padStart(2, "0"),
+          mi: (m[5] || "00").padStart(2, "0"),
+          s: (m[6] || "00").padStart(2, "0")
+        };
+      }
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return {
+        y: String(now.getFullYear()),
+        mo: pad(now.getMonth() + 1),
+        d: pad(now.getDate()),
+        h: pad(now.getHours()),
+        mi: pad(now.getMinutes()),
+        s: pad(now.getSeconds())
+      };
+    }
+
+    function buildTimePhotoName(ext, seq = 0) {
+      const p = parseDateParts(el.dtInput.value);
+      const stamp = `${p.y}${p.mo}${p.d}_${p.h}${p.mi}${p.s}`;
+      const suffix = seq > 0 ? `_${seq}` : "";
+      return `TimePhoto_${stamp}${suffix}.${ext}`;
+    }
+
+    function downloadCanvas(canvas, _baseName, seq = 0) {
       const mime = el.fmtSelect.value;
       const quality = Number(el.qualRange.value) / 100;
       const ext = extForMime(mime);
-      const cleanName = baseName.replace(/\.[^.]+$/, "") + `_wm.${ext}`;
+      const fileName = buildTimePhotoName(ext, seq);
 
       canvas.toBlob(blob => {
         if (!blob) return;
         const a = document.createElement("a");
         const href = URL.createObjectURL(blob);
         a.href = href;
-        a.download = cleanName;
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -760,7 +791,7 @@ Ankara</textarea>
     el.btnNow.addEventListener("click", () => {
       const now = new Date();
       const pad = n => String(n).padStart(2, "0");
-      el.dtInput.value = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      el.dtInput.value = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
       renderActive();
     });
 
@@ -786,6 +817,7 @@ Ankara</textarea>
 
     el.btnResetPreset.addEventListener("click", () => {
       localStorage.removeItem(PRESET_KEY);
+      el.dtInput.value = "20.12.2026 02:23:00";
       el.gpsInput.value = `39°46'28,863"N 32°26'14,939"E`;
       el.addrInput.value = "4 Begüm Han Sokak\nAlcı\nSincan Osb\nSincan\nAnkara";
       el.posSelect.value = "br";
@@ -804,9 +836,9 @@ Ankara</textarea>
 
     el.btnDownloadOne.addEventListener("click", () => {
       if (activeIndex >= 0 && items[activeIndex]) {
-        downloadCanvas(el.canvas, items[activeIndex].name);
+        downloadCanvas(el.canvas, items[activeIndex].name, 0);
       } else {
-        downloadCanvas(el.canvas, "filigran_onizleme");
+        downloadCanvas(el.canvas, "filigran_onizleme", 0);
       }
     });
 
@@ -816,7 +848,7 @@ Ankara</textarea>
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
         drawWatermarkOnCanvas(tempCanvas, it.img, it.width, it.height);
-        downloadCanvas(tempCanvas, it.name);
+        downloadCanvas(tempCanvas, it.name, i);
         await new Promise(r => setTimeout(r, 180));
       }
     });
